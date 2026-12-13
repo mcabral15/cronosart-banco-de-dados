@@ -1,0 +1,235 @@
+-- PARTE 1 | conectar como artesao_producao (perfil Operacional)
+
+-- ===================================================================
+
+-- Passo 1: o usuário operacional está conectado, com a role ativa.
+
+SELECT CURRENT_USER(), CURRENT_ROLE()
+
++----------------------------+-------------------+
+| CURRENT_USER()             | CURRENT_ROLE()    |
++----------------------------+-------------------+
+| artesao_producao@localhost | `Operacional`@`%` |
++----------------------------+-------------------+
+-- Passo 2 e 3: o artesão registra um pedido pela procedure transacional.
+
+-- As triggers validam o prazo, calculam o tempo de cada item, somam o tempo no pedido
+
+-- e gravam tudo no log com o usuário artesao_producao.
+
+-- 4 chaveiros 3D (lote de 2 em 45 min) = 90 min + 30% = 117 min
+
+-- 20 bottons 38 mm (lote de 1 em 4 min) = 80 min + 30% = 104 min  -> total 221 min
+
+SET @id_pedido = NULL
+
+CALL sp_inserir_pedido(4, DATE_ADD(CURDATE(), INTERVAL 10 DAY), 'Venda de mercadoria', 1, 1, 1,
+     '[{"IdProduto":5,"Quantidade":4},{"IdProduto":2,"Quantidade":20}]', @id_pedido)
+
+SELECT IdPedido, Status, TotalPago, TempoTotalProducao FROM pedido WHERE IdPedido = @id_pedido
+
++----------+----------+-----------+--------------------+
+| IdPedido | Status   | TotalPago | TempoTotalProducao |
++----------+----------+-----------+--------------------+
+|        8 | Recebido |    189.60 |                221 |
++----------+----------+-----------+--------------------+
+SELECT IdItemPedido, IdProduto, QuantidadeVenda, TempoCalculado FROM item_pedido WHERE IdPedido = @id_pedido
+
++--------------+-----------+-----------------+----------------+
+| IdItemPedido | IdProduto | QuantidadeVenda | TempoCalculado |
++--------------+-----------+-----------------+----------------+
+|           11 |         5 |               4 |            117 |
+|           12 |         2 |              20 |            104 |
++--------------+-----------+-----------------+----------------+
+-- O artesão começa a produção. UPDATE é permitido para o perfil e gera log U_OLD e U_NEW.
+
+UPDATE pedido SET Status = 'Em producao' WHERE IdPedido = @id_pedido
+
+-- Passo 4 (falha): pedido com quantidade zero no 2º item. A trigger recusa,
+
+-- a procedure faz ROLLBACK e nada fica gravado.
+
+SELECT (SELECT COUNT(*) FROM pedido) AS PedidosAntes, (SELECT COUNT(*) FROM item_pedido) AS ItensAntes
+
++--------------+------------+
+| PedidosAntes | ItensAntes |
++--------------+------------+
+|            6 |         10 |
++--------------+------------+
+SET @id_erro = NULL
+
+-- ERRO ESPERADO: ERROR 1644 (45000): A quantidade do item deve ser maior que zero.
+
+CALL sp_inserir_pedido(4, DATE_ADD(CURDATE(), INTERVAL 10 DAY), 'Venda de mercadoria', 1, 1, 1,
+     '[{"IdProduto":1,"Quantidade":5},{"IdProduto":6,"Quantidade":0}]', @id_erro)
+
+ERROR 1644 (45000) at line 29: A quantidade do item deve ser maior que zero.
+SELECT @id_erro AS PedidoCriado
+
++--------------+
+| PedidoCriado |
++--------------+
+| NULL         |
++--------------+
+SELECT (SELECT COUNT(*) FROM pedido) AS PedidosDepois, (SELECT COUNT(*) FROM item_pedido) AS ItensDepois
+
++---------------+-------------+
+| PedidosDepois | ItensDepois |
++---------------+-------------+
+|             6 |          10 |
++---------------+-------------+
+-- Negação de acesso: o perfil operacional não tem DELETE.
+
+-- ERRO ESPERADO: ERROR 1142 (42000): DELETE command denied to user 'artesao_producao'@'localhost' for table 'pedido'
+
+DELETE FROM pedido WHERE IdPedido = 1
+
+ERROR 1142 (42000) at line 37: DELETE command denied to user 'artesao_producao'@'localhost' for table 'pedido'
+-- Negação de acesso: o perfil operacional não lê o log das próprias ações.
+
+-- ERRO ESPERADO: ERROR 1142 (42000): SELECT command denied ... for table 'log_pedido'
+
+SELECT * FROM log_pedido
+
+ERROR 1142 (42000) at line 41: SELECT command denied to user 'artesao_producao'@'localhost' for table 'log_pedido'
+-- ===================================================================
+
+
+-- PARTE 2 | conectar como assistente_vendas (perfil Consulta)
+
+-- ===================================================================
+
+SELECT CURRENT_USER(), CURRENT_ROLE()
+
++-----------------------------+----------------+
+| CURRENT_USER()              | CURRENT_ROLE() |
++-----------------------------+----------------+
+| assistente_vendas@localhost | `Consulta`@`%` |
++-----------------------------+----------------+
+-- Pelas views a assistente vê os pedidos e os clientes, sem dados pessoais.
+
+SELECT * FROM vw_cliente_consulta
+
++-----------+------------------------+------------+
+| IdCliente | NomeRazaoSocial        | TipoPessoa |
++-----------+------------------------+------------+
+|         1 | Ana Silva              | F          |
+|         2 | Boutique de Artes LTDA | J          |
+|         3 | Carlos Souza           | F          |
+|         4 | Loja Nerd Point ME     | J          |
+|         5 | Beatriz Lima           | F          |
++-----------+------------------------+------------+
+SELECT * FROM vw_pedido_consulta ORDER BY PrazoEntrega
+
++----------+------------------------+------------+--------------+-------------+--------------------+
+| IdPedido | Cliente                | DataPedido | PrazoEntrega | Status      | TempoTotalProducao |
++----------+------------------------+------------+--------------+-------------+--------------------+
+|        3 | Carlos Souza           | 2026-12-13 | 2026-12-20   | Recebido    |                 21 |
+|        7 | Carlos Souza           | 2026-12-13 | 2026-12-20   | Recebido    |                 21 |
+|        8 | Loja Nerd Point ME     | 2026-12-13 | 2026-12-23   | Em producao |                221 |
+|        1 | Ana Silva              | 2026-12-13 | 2026-12-28   | Recebido    |                156 |
+|        4 | Ana Silva              | 2026-12-13 | 2026-12-28   | Recebido    |                156 |
+|        2 | Boutique de Artes LTDA | 2026-12-13 | 2027-01-02   | Em producao |                371 |
++----------+------------------------+------------+--------------+-------------+--------------------+
+-- Negação de acesso: a tabela cliente (com CPF/CNPJ e e-mail) não é liberada.
+
+-- ERRO ESPERADO: ERROR 1142 (42000): SELECT command denied to user 'assistente_vendas'@'localhost' for table 'cliente'
+
+SELECT CpfCnpj FROM cliente
+
+ERROR 1142 (42000) at line 13: SELECT command denied to user 'assistente_vendas'@'localhost' for table 'cliente'
+-- Negação de acesso: o perfil de consulta não grava nada.
+
+-- ERRO ESPERADO: ERROR 1142 (42000): INSERT command denied ... for table 'pedido'
+
+INSERT INTO pedido (IdCliente, DataPedido, PrazoEntrega, NaturezaOperacao, IndicadorPresenca, FormaPagamento, MeioPagamento)
+VALUES (1, CURDATE(), CURDATE(), 'Venda de mercadoria', 1, 1, 1)
+
+ERROR 1142 (42000) at line 17: INSERT command denied to user 'assistente_vendas'@'localhost' for table 'pedido'
+-- ===================================================================
+
+
+-- PARTE 3 | conectar como gestora_cronos (perfil Administrador)
+
+-- ===================================================================
+
+SELECT CURRENT_USER(), CURRENT_ROLE()
+
++--------------------------+---------------------+
+| CURRENT_USER()           | CURRENT_ROLE()      |
++--------------------------+---------------------+
+| gestora_cronos@localhost | `Administrador`@`%` |
++--------------------------+---------------------+
+-- Passo 5: o log mostra quem fez o quê e quando.
+
+-- As ações do artesão aparecem com o usuário dele. O pedido que falhou na Parte 1
+
+-- não aparece, porque o ROLLBACK desfez também as linhas de log.
+
+SELECT id, responsavel, dhevento, tipoEvento, IdPedido, Status, TotalPago, TempoTotalProducao
+FROM log_pedido
+WHERE responsavel LIKE 'artesao_producao%'
+ORDER BY id
+
++----+----------------------------+---------------------+------------+----------+-------------+-----------+--------------------+
+| id | responsavel                | dhevento            | tipoEvento | IdPedido | Status      | TotalPago | TempoTotalProducao |
++----+----------------------------+---------------------+------------+----------+-------------+-----------+--------------------+
+| 17 | artesao_producao@localhost | 2026-12-13 17:43:34 | I          |        8 | Recebido    |    189.60 |                  0 |
+| 18 | artesao_producao@localhost | 2026-12-13 17:43:34 | U_OLD      |        8 | Recebido    |    189.60 |                  0 |
+| 19 | artesao_producao@localhost | 2026-12-13 17:43:34 | U_NEW      |        8 | Recebido    |    189.60 |                117 |
+| 20 | artesao_producao@localhost | 2026-12-13 17:43:34 | U_OLD      |        8 | Recebido    |    189.60 |                117 |
+| 21 | artesao_producao@localhost | 2026-12-13 17:43:34 | U_NEW      |        8 | Recebido    |    189.60 |                221 |
+| 22 | artesao_producao@localhost | 2026-12-13 17:43:34 | U_OLD      |        8 | Recebido    |    189.60 |                221 |
+| 23 | artesao_producao@localhost | 2026-12-13 17:43:34 | U_NEW      |        8 | Em producao |    189.60 |                221 |
++----+----------------------------+---------------------+------------+----------+-------------+-----------+--------------------+
+SELECT id, responsavel, dhevento, tipoEvento, IdItemPedido, IdPedido, IdProduto, QuantidadeVenda, TempoCalculado
+FROM log_item_pedido
+WHERE responsavel LIKE 'artesao_producao%'
+ORDER BY id
+
++----+----------------------------+---------------------+------------+--------------+----------+-----------+-----------------+----------------+
+| id | responsavel                | dhevento            | tipoEvento | IdItemPedido | IdPedido | IdProduto | QuantidadeVenda | TempoCalculado |
++----+----------------------------+---------------------+------------+--------------+----------+-----------+-----------------+----------------+
+|  6 | artesao_producao@localhost | 2026-12-13 17:43:34 | I          |           11 |        8 |         5 |               4 |            117 |
+|  7 | artesao_producao@localhost | 2026-12-13 17:43:34 | I          |           12 |        8 |         2 |              20 |            104 |
++----+----------------------------+---------------------+------------+--------------+----------+-----------+-----------------+----------------+
+-- Resumo de todas as tabelas de log: quantos eventos de cada tipo cada usuário gerou.
+
+SELECT responsavel, tabela, tipoEvento, COUNT(*) AS eventos
+FROM (
+    SELECT responsavel, 'pedido'      AS tabela, tipoEvento FROM log_pedido
+    UNION ALL
+    SELECT responsavel, 'item_pedido' AS tabela, tipoEvento FROM log_item_pedido
+    UNION ALL
+    SELECT responsavel, 'cliente'     AS tabela, tipoEvento FROM log_cliente
+) AS eventos_log
+GROUP BY responsavel, tabela, tipoEvento
+ORDER BY responsavel, tabela, tipoEvento
+
++----------------------------+-------------+------------+---------+
+| responsavel                | tabela      | tipoEvento | eventos |
++----------------------------+-------------+------------+---------+
+| artesao_producao@localhost | item_pedido | I          |       2 |
+| artesao_producao@localhost | pedido      | I          |       1 |
+| artesao_producao@localhost | pedido      | U_NEW      |       3 |
+| artesao_producao@localhost | pedido      | U_OLD      |       3 |
+| root@localhost             | item_pedido | I          |       3 |
+| root@localhost             | pedido      | I          |       2 |
+| root@localhost             | pedido      | U_NEW      |       3 |
+| root@localhost             | pedido      | U_OLD      |       3 |
++----------------------------+-------------+------------+---------+
+-- A fila de produção, que é o objetivo do sistema: pedidos abertos pelo prazo.
+
+SELECT * FROM vw_fila_producao
+
++----------+------------------------+--------------+-------------+-------------------+--------------+
+| IdPedido | Cliente                | PrazoEntrega | Status      | MinutosDeProducao | DiasAtePrazo |
++----------+------------------------+--------------+-------------+-------------------+--------------+
+|        3 | Carlos Souza           | 2026-12-20   | Recebido    |                21 |            7 |
+|        7 | Carlos Souza           | 2026-12-20   | Recebido    |                21 |            7 |
+|        8 | Loja Nerd Point ME     | 2026-12-23   | Em producao |               221 |           10 |
+|        1 | Ana Silva              | 2026-12-28   | Recebido    |               156 |           15 |
+|        4 | Ana Silva              | 2026-12-28   | Recebido    |               156 |           15 |
+|        2 | Boutique de Artes LTDA | 2027-01-02   | Em producao |               371 |           20 |
++----------+------------------------+--------------+-------------+-------------------+--------------+
+

@@ -1,0 +1,25 @@
++----------------------------+--------+---------+-------------+
+| TRIGGER_NAME               | evento | momento | tabela      |
++----------------------------+--------+---------+-------------+
+| tg_log_cliente_insert      | INSERT | AFTER   | cliente     |
+| tg_log_cliente_update      | UPDATE | AFTER   | cliente     |
+| tg_log_cliente_delete      | DELETE | AFTER   | cliente     |
+| tg_log_enderecos_insert    | INSERT | AFTER   | enderecos   |
+| tg_log_enderecos_update    | UPDATE | AFTER   | enderecos   |
+| tg_log_enderecos_delete    | DELETE | AFTER   | enderecos   |
+| trg_calcular_tempo_item    | INSERT | BEFORE  | item_pedido |
+| trg_atualizar_tempo_pedido | INSERT | AFTER   | item_pedido |
+| tg_log_item_pedido_insert  | INSERT | AFTER   | item_pedido |
+| tg_log_item_pedido_update  | UPDATE | AFTER   | item_pedido |
+| tg_log_item_pedido_delete  | DELETE | AFTER   | item_pedido |
+| trg_validar_prazo_pedido   | INSERT | BEFORE  | pedido      |
+| tg_log_pedido_insert       | INSERT | AFTER   | pedido      |
+| tg_log_pedido_update       | UPDATE | AFTER   | pedido      |
+| tg_log_pedido_delete       | DELETE | AFTER   | pedido      |
+| tg_log_produto_insert      | INSERT | AFTER   | produto     |
+| tg_log_produto_update      | UPDATE | AFTER   | produto     |
+| tg_log_produto_delete      | DELETE | AFTER   | produto     |
+| tg_log_telefone_insert     | INSERT | AFTER   | telefone    |
+| tg_log_telefone_update     | UPDATE | AFTER   | telefone    |
+| tg_log_telefone_delete     | DELETE | AFTER   | telefone    |
++----------------------------+--------+---------+-------------+

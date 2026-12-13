@@ -1,0 +1,59 @@
++-----------------------------------------------------------------------------------+
+| Grants for Operacional@%                                                          |
++-----------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `Operacional`@`%`                                           |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`cliente` TO `Operacional`@`%`     |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`enderecos` TO `Operacional`@`%`   |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`item_pedido` TO `Operacional`@`%` |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`pedido` TO `Operacional`@`%`      |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`produto` TO `Operacional`@`%`     |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`telefone` TO `Operacional`@`%`    |
+| GRANT SELECT ON `cronosart_db`.`vw_fila_producao` TO `Operacional`@`%`            |
++-----------------------------------------------------------------------------------+
++------------------------------------------------------------------------------------------------+
+| Grants for artesao_producao@localhost                                                          |
++------------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `artesao_producao`@`localhost`                                           |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`cliente` TO `artesao_producao`@`localhost`     |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`enderecos` TO `artesao_producao`@`localhost`   |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`item_pedido` TO `artesao_producao`@`localhost` |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`pedido` TO `artesao_producao`@`localhost`      |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`produto` TO `artesao_producao`@`localhost`     |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`telefone` TO `artesao_producao`@`localhost`    |
+| GRANT SELECT ON `cronosart_db`.`vw_fila_producao` TO `artesao_producao`@`localhost`            |
+| GRANT `Operacional`@`%` TO `artesao_producao`@`localhost`                                      |
++------------------------------------------------------------------------------------------------+
++---------------------------------------------------------------------------------------------+
+| Grants for assistente_vendas@localhost                                                      |
++---------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `assistente_vendas`@`localhost`                                       |
+| GRANT SELECT ON `cronosart_db`.`vw_cliente_consulta` TO `assistente_vendas`@`localhost`     |
+| GRANT SELECT ON `cronosart_db`.`vw_item_pedido_consulta` TO `assistente_vendas`@`localhost` |
+| GRANT SELECT ON `cronosart_db`.`vw_pedido_consulta` TO `assistente_vendas`@`localhost`      |
+| GRANT SELECT ON `cronosart_db`.`vw_produto_consulta` TO `assistente_vendas`@`localhost`     |
+| GRANT `Consulta`@`%` TO `assistente_vendas`@`localhost`                                     |
++---------------------------------------------------------------------------------------------+
++-------------------------------------------------------------------------------------------+
+| Grants for Operacional@%                                                                  |
++-------------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `Operacional`@`%`                                                   |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`cliente` TO `Operacional`@`%`             |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`enderecos` TO `Operacional`@`%`           |
+| GRANT SELECT, INSERT, UPDATE, DELETE ON `cronosart_db`.`item_pedido` TO `Operacional`@`%` |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`pedido` TO `Operacional`@`%`              |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`produto` TO `Operacional`@`%`             |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`telefone` TO `Operacional`@`%`            |
+| GRANT SELECT ON `cronosart_db`.`vw_fila_producao` TO `Operacional`@`%`                    |
++-------------------------------------------------------------------------------------------+
++-----------------------------------------------------------------------------------+
+| Grants for Operacional@%                                                          |
++-----------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `Operacional`@`%`                                           |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`cliente` TO `Operacional`@`%`     |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`enderecos` TO `Operacional`@`%`   |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`item_pedido` TO `Operacional`@`%` |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`pedido` TO `Operacional`@`%`      |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`produto` TO `Operacional`@`%`     |
+| GRANT SELECT, INSERT, UPDATE ON `cronosart_db`.`telefone` TO `Operacional`@`%`    |
+| GRANT SELECT ON `cronosart_db`.`vw_fila_producao` TO `Operacional`@`%`            |
++-----------------------------------------------------------------------------------+
