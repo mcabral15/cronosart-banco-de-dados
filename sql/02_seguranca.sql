@@ -5,6 +5,7 @@
 --   Administrador -> gestora_cronos     (dona do ateliê, controle total)
 --   Operacional   -> artesao_producao   (registra pedidos e atualiza a produção)
 --   Consulta      -> assistente_vendas  (só consulta, sem ver dados pessoais)
+--   Backup        -> backup_cronos      (só lê, para fazer a cópia de segurança)
 --
 -- Princípio do menor privilégio: cada perfil recebe só o que precisa para trabalhar.
 -- As senhas abaixo são de um banco de testes local, não são senhas reais.
@@ -12,8 +13,9 @@
 USE cronosart_db;
 
 -- Permite rodar o script mais de uma vez.
-DROP USER IF EXISTS 'gestora_cronos'@'localhost', 'artesao_producao'@'localhost', 'assistente_vendas'@'localhost';
-DROP ROLE IF EXISTS 'Administrador', 'Operacional', 'Consulta';
+DROP USER IF EXISTS 'gestora_cronos'@'localhost', 'artesao_producao'@'localhost', 'assistente_vendas'@'localhost',
+                    'backup_cronos'@'localhost';
+DROP ROLE IF EXISTS 'Administrador', 'Operacional', 'Consulta', 'Backup';
 
 
 -- -------------------------------------------------------------------
@@ -47,7 +49,7 @@ JOIN produto pr ON pr.IdProduto = i.IdProduto;
 -- -------------------------------------------------------------------
 -- Roles
 -- -------------------------------------------------------------------
-CREATE ROLE 'Administrador', 'Operacional', 'Consulta';
+CREATE ROLE 'Administrador', 'Operacional', 'Consulta', 'Backup';
 
 -- Administrador: todos os privilégios no schema. A gestora corrige e exclui registros
 -- e é a única que lê as tabelas de log (criadas no script 03, já cobertas por cronosart_db.*).
@@ -71,6 +73,19 @@ GRANT SELECT ON cronosart_db.vw_produto_consulta     TO 'Consulta';
 GRANT SELECT ON cronosart_db.vw_pedido_consulta      TO 'Consulta';
 GRANT SELECT ON cronosart_db.vw_item_pedido_consulta TO 'Consulta';
 
+-- Backup: o mínimo para o mysqldump copiar o banco inteiro, e nada além disso.
+--   SELECT     -> ler os dados das tabelas (inclusive as de log)
+--   SHOW VIEW  -> copiar a definição das views
+--   TRIGGER    -> copiar as triggers
+--   SHOW_ROUTINE (global) -> copiar as procedures sem precisar de SELECT em todo o servidor
+-- Não recebe INSERT, UPDATE, DELETE nem DDL: quem faz backup não precisa mudar nada.
+-- Também não recebe LOCK TABLES, porque o dump é feito com --single-transaction,
+-- que lê uma foto consistente das tabelas InnoDB sem travar ninguém.
+-- O SELECT dá acesso aos dados pessoais, o que é inevitável numa cópia do banco.
+-- Por isso esse usuário fica separado e não é usado para mais nada.
+GRANT SELECT, SHOW VIEW, TRIGGER ON cronosart_db.* TO 'Backup';
+GRANT SHOW_ROUTINE ON *.* TO 'Backup';
+
 
 -- -------------------------------------------------------------------
 -- Usuários (um por role)
@@ -78,16 +93,19 @@ GRANT SELECT ON cronosart_db.vw_item_pedido_consulta TO 'Consulta';
 CREATE USER 'gestora_cronos'@'localhost'    IDENTIFIED BY 'Gestora#2026';
 CREATE USER 'artesao_producao'@'localhost'  IDENTIFIED BY 'Artesao#2026';
 CREATE USER 'assistente_vendas'@'localhost' IDENTIFIED BY 'Vendas#2026';
+CREATE USER 'backup_cronos'@'localhost'     IDENTIFIED BY 'Backup#2026';
 
 GRANT 'Administrador' TO 'gestora_cronos'@'localhost';
 GRANT 'Operacional'   TO 'artesao_producao'@'localhost';
 GRANT 'Consulta'      TO 'assistente_vendas'@'localhost';
+GRANT 'Backup'        TO 'backup_cronos'@'localhost';
 
 -- Sem isso a role fica concedida mas inativa quando o usuário faz login.
 SET DEFAULT ROLE ALL TO
     'gestora_cronos'@'localhost',
     'artesao_producao'@'localhost',
-    'assistente_vendas'@'localhost';
+    'assistente_vendas'@'localhost',
+    'backup_cronos'@'localhost';
 
 
 -- -------------------------------------------------------------------
@@ -96,6 +114,7 @@ SET DEFAULT ROLE ALL TO
 SHOW GRANTS FOR 'Operacional';
 SHOW GRANTS FOR 'artesao_producao'@'localhost' USING 'Operacional';
 SHOW GRANTS FOR 'assistente_vendas'@'localhost' USING 'Consulta';
+SHOW GRANTS FOR 'backup_cronos'@'localhost' USING 'Backup';
 
 -- Demonstração de REVOKE: o DELETE em item_pedido é dado ao Operacional e retirado
 -- em seguida. Os dois SHOW GRANTS mostram a diferença.

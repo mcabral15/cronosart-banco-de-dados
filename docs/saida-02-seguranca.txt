@@ -33,6 +33,14 @@
 | GRANT SELECT ON `cronosart_db`.`vw_produto_consulta` TO `assistente_vendas`@`localhost`     |
 | GRANT `Consulta`@`%` TO `assistente_vendas`@`localhost`                                     |
 +---------------------------------------------------------------------------------------------+
++-------------------------------------------------------------------------------------+
+| Grants for backup_cronos@localhost                                                  |
++-------------------------------------------------------------------------------------+
+| GRANT USAGE ON *.* TO `backup_cronos`@`localhost`                                   |
+| GRANT SHOW_ROUTINE ON *.* TO `backup_cronos`@`localhost`                            |
+| GRANT SELECT, SHOW VIEW, TRIGGER ON `cronosart_db`.* TO `backup_cronos`@`localhost` |
+| GRANT `Backup`@`%` TO `backup_cronos`@`localhost`                                   |
++-------------------------------------------------------------------------------------+
 +-------------------------------------------------------------------------------------------+
 | Grants for Operacional@%                                                                  |
 +-------------------------------------------------------------------------------------------+
