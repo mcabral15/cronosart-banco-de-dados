@@ -7,6 +7,7 @@
 --   mysql -u artesao_producao -p cronosart_db      (senha: Artesao#2026)
 --   mysql -u assistente_vendas -p cronosart_db     (senha: Vendas#2026)
 --   mysql -u gestora_cronos -p cronosart_db        (senha: Gestora#2026)
+--   mysql -u backup_cronos -p cronosart_db         (senha: Backup#2026)
 --
 -- Os comandos marcados com "ERRO ESPERADO" devem mesmo falhar: são as negações de acesso
 -- e as regras de negócio funcionando.
@@ -67,6 +68,9 @@ SELECT CURRENT_USER(), CURRENT_ROLE();
 SELECT * FROM vw_cliente_consulta;
 SELECT * FROM vw_pedido_consulta ORDER BY PrazoEntrega;
 
+-- O plano de produção (script 06) ajuda a responder quando o pedido começa a ser feito.
+SELECT IdPedido, Cliente, PrazoEntrega, InicioProducao, Situacao FROM vw_plano_producao;
+
 -- Negação de acesso: a tabela cliente (com CPF/CNPJ e e-mail) não é liberada.
 -- ERRO ESPERADO: ERROR 1142 (42000): SELECT command denied to user 'assistente_vendas'@'localhost' for table 'cliente'
 SELECT CpfCnpj FROM cliente;
@@ -111,3 +115,29 @@ ORDER BY responsavel, tabela, tipoEvento;
 
 -- A fila de produção, que é o objetivo do sistema: pedidos abertos pelo prazo.
 SELECT * FROM vw_fila_producao;
+
+-- E o plano de produção, com a data em que cada pedido precisa começar.
+SELECT * FROM vw_plano_producao;
+
+
+-- ===================================================================
+-- PARTE 4 | conectar como backup_cronos (perfil Backup)
+-- ===================================================================
+USE cronosart_db;
+
+SELECT CURRENT_USER(), CURRENT_ROLE();
+
+-- O usuário de backup lê tudo, inclusive o log, porque a cópia precisa estar completa.
+SELECT COUNT(*) AS pedidos FROM pedido;
+SELECT COUNT(*) AS eventos_no_log FROM log_pedido;
+
+-- Negação de acesso: o backup não altera dados.
+-- ERRO ESPERADO: ERROR 1142 (42000): UPDATE command denied to user 'backup_cronos'@'localhost' for table 'pedido'
+UPDATE pedido SET Status = 'Cancelado' WHERE IdPedido = 1;
+
+-- Negação de acesso: o backup não apaga tabelas.
+-- ERRO ESPERADO: ERROR 1142 (42000): DROP command denied to user 'backup_cronos'@'localhost' for table 'log_pedido'
+DROP TABLE log_pedido;
+
+-- O backup em si é feito fora do mysql, no terminal:
+--   mysqldump -u backup_cronos -p --single-transaction --no-tablespaces --routines --triggers cronosart_db > backup_cronosart.sql
