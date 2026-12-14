@@ -15,11 +15,13 @@ No Projeto de Extensão o banco era SQLite, com uma única usuária. Para a AF2 
 | gestora_cronos | Administrador | Dona do ateliê, controle total |
 | artesao_producao | Operacional | Registra pedidos e atualiza a produção |
 | assistente_vendas | Consulta | Consulta clientes, produtos e pedidos, sem ver dados pessoais |
+| backup_cronos | Backup | Só lê o banco para fazer a cópia de segurança (criado depois da entrega) |
 
 ## Tecnologias
 
 - MySQL 8.4
-- SQL: DDL, views, roles, triggers, stored procedures, transações e JSON_TABLE
+- SQL: DDL, views, roles, triggers, stored procedures, funções, transações e JSON_TABLE
+- Python (básico), com mysql-connector-python, num cliente simples de linha de comando
 
 ## Modelo do banco
 
@@ -96,16 +98,22 @@ O que foi criado para a AF2: a coluna `pedido.TempoTotalProducao`, o CHECK em pr
 
 ## Controle de acesso
 
-| Objeto | Administrador | Operacional | Consulta |
-|---|---|---|---|
-| Tabelas do sistema | ALL PRIVILEGES | SELECT, INSERT, UPDATE | sem acesso |
-| Tabelas de log | ALL PRIVILEGES | sem acesso | sem acesso |
-| Views de consulta | ALL PRIVILEGES | sem acesso | SELECT |
-| Procedure sp_inserir_pedido | ALL PRIVILEGES | EXECUTE | sem acesso |
-| DELETE e DDL | permitido | negado | negado |
+| Objeto | Administrador | Operacional | Consulta | Backup |
+|---|---|---|---|---|
+| Tabelas do sistema | ALL PRIVILEGES | SELECT, INSERT, UPDATE | sem acesso | SELECT |
+| Tabelas de log | ALL PRIVILEGES | sem acesso | sem acesso | SELECT |
+| Views de consulta | ALL PRIVILEGES | sem acesso | SELECT | SHOW VIEW |
+| View do plano de produção | ALL PRIVILEGES | SELECT | SELECT | SHOW VIEW |
+| Procedure sp_inserir_pedido | ALL PRIVILEGES | EXECUTE | sem acesso | SHOW_ROUTINE |
+| DELETE e DDL | permitido | negado | negado | negado |
 
 - O artesão não recebe DELETE porque um DELETE errado apagaria o histórico de pedidos. Também não lê o log, para não ver nem alterar o rastro das próprias ações.
 - A assistente só lê por views que escondem CPF/CNPJ, e-mail, endereço, telefone, valor pago e código NCM. As views usam `SQL SECURITY DEFINER`, então ela lê a view sem ter acesso às tabelas.
+- O usuário de backup recebe só o que o `mysqldump` precisa: `SELECT`, `SHOW VIEW` e `TRIGGER` no banco e `SHOW_ROUTINE` para copiar as procedures. Ele não recebe `LOCK TABLES`, porque o dump é feito com `--single-transaction`, que lê uma foto consistente das tabelas sem travar quem está trabalhando. Testei o dump com esse usuário e ele copiou as 13 tabelas, as procedures, a função e as triggers. Qualquer UPDATE ou DROP feito com ele dá erro de permissão.
+
+```
+mysqldump -u backup_cronos -p --single-transaction --no-tablespaces --routines --triggers cronosart_db > backup_cronosart.sql
+```
 
 ## Triggers
 
@@ -132,6 +140,37 @@ A procedure `sp_inserir_pedido` recebe o pedido e a lista de itens em JSON e gra
 
 O isolamento vem do `FOR SHARE` no cliente e do nível padrão do InnoDB (REPEATABLE READ).
 
+## Planejamento da produção
+
+O `TempoTotalProducao` do pedido diz quantos minutos ele leva, mas a artesã precisa saber quando começar. O script `06_planejamento.sql` transforma esse tempo numa data:
+
+- jornada de 8 horas (480 minutos) por dia de trabalho;
+- sábado, domingo e feriado nacional não contam (os feriados ficam na tabela `feriado`);
+- a produção termina no dia útil anterior ao prazo, para dar tempo de embalar e entregar.
+
+A função `fn_data_inicio_producao` volta no calendário a partir do prazo, um dia por vez, descontando só os dias de trabalho. A view `vw_plano_producao` usa a função e mostra cada pedido aberto com a data de início e uma situação: no prazo, começar hoje, atrasado ou em produção.
+
+| Prazo | Minutos | Dias de trabalho | Início |
+|---|---|---|---|
+| seg 14/12/2026 | 200 | 1 | sex 11/12 |
+| seg 14/12/2026 | 1170 | 3 | qua 09/12 |
+| seg 14/12/2026 | 2000 | 5 | seg 07/12 |
+| seg 28/12/2026 | 200 | 1 | qui 24/12 (pula o fim de semana e o Natal) |
+
+## Cliente em Python
+
+O código do aplicativo do Projeto de Extensão ficou com o grupo. Para mostrar o banco sendo usado por um programa, fiz um cliente simples em Python (`app/cronosart.py`). Ele não substitui o aplicativo: é um menu de linha de comando com três opções (ver o plano de produção, registrar pedido e mudar o status).
+
+A pessoa entra com o próprio usuário do MySQL, e quem decide o que ela pode fazer é o banco. O programa só traduz os erros:
+
+```
+artesao_producao  -> registrar pedido com quantidade 0
+O banco recusou: A quantidade do item deve ser maior que zero.
+
+assistente_vendas -> registrar pedido
+Seu perfil não tem permissão para fazer isso.
+```
+
 ## Como executar
 
 Precisa de MySQL 8.0 ou superior. Rode os scripts 01 a 04 em sequência como root:
@@ -141,9 +180,10 @@ mysql -u root -p --default-character-set=utf8mb4 < sql/01_estrutura.sql
 mysql -u root -p --default-character-set=utf8mb4 < sql/02_seguranca.sql
 mysql -u root -p --default-character-set=utf8mb4 < sql/03_triggers.sql
 mysql -u root -p --default-character-set=utf8mb4 < sql/04_transacoes.sql
+mysql -u root -p --default-character-set=utf8mb4 < sql/06_planejamento.sql
 ```
 
-Depois siga o `sql/05_testes.sql`. Ele é dividido em três partes, cada uma rodada com um usuário diferente (artesão, assistente e gestora). As senhas dos usuários estão no script 02 e servem só para este banco de testes local.
+Depois siga o `sql/05_testes.sql`. Ele é dividido em quatro partes, cada uma rodada com um usuário diferente (artesão, assistente, gestora e backup). As senhas dos usuários estão no script 02 e servem só para este banco de testes local.
 
 Arquivos:
 
@@ -151,7 +191,9 @@ Arquivos:
 - `sql/02_seguranca.sql`: views de consulta, roles, usuários, privilégios, SHOW GRANTS e REVOKE
 - `sql/03_triggers.sql`: triggers de regra de negócio, tabelas de log e triggers de auditoria
 - `sql/04_transacoes.sql`: procedures e os 7 cenários de transação
-- `sql/05_testes.sql`: roteiro integrado com os três perfis
+- `sql/05_testes.sql`: roteiro integrado com os quatro perfis
+- `sql/06_planejamento.sql`: tabela de feriados, função da data de início e view do plano de produção
+- `app/cronosart.py`: cliente simples em Python (instale com `pip install -r requirements.txt` e rode `python app/cronosart.py`)
 - `docs/`: saída real da execução de cada script
 
 ## Exemplos de resultado
@@ -187,6 +229,8 @@ Trabalho feito em grupo de sete integrantes, com cada pessoa responsável por um
 
 Os scripts originais da entrega se perderam. Esta versão foi refeita a partir do relatório técnico entregue, com o mesmo modelo e as mesmas regras. Ela também já inclui os ajustes apontados na correção: a trigger de atualização derivada do tipo AFTER INSERT e o uso de SAVEPOINT dentro do script 04.
 
+Depois da entrega continuei o projeto sozinho: o usuário de backup, o planejamento da produção (script 06) e o cliente em Python.
+
 ## O que aprendi
 
 Minha parte no grupo foi o controle de acesso:
@@ -197,8 +241,8 @@ Minha parte no grupo foi o controle de acesso:
 
 Com o resto do grupo também entendi como as triggers e as transações trabalham juntas: o ROLLBACK desfaz o que as triggers fizeram e até as linhas de log.
 
-## Próximos passos
+Na parte que fiz depois:
 
-- Ligar o aplicativo do CronosArt a este banco MySQL, no lugar do SQLite.
-- Usar o `TempoTotalProducao` para calcular a data em que cada pedido precisa começar a ser produzido.
-- Criar um usuário só para backup, com o mínimo de privilégios.
+- Descobrir quais privilégios o `mysqldump` realmente precisa e testar o backup com um usuário que só tem esses.
+- Escrever uma função com laço (`WHILE`) que consulta uma tabela, e por isso precisa ser `READS SQL DATA`.
+- Ligar um programa em Python ao MySQL e deixar o banco cuidar das permissões e das regras.
