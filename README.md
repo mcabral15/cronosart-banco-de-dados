@@ -4,6 +4,8 @@ Projeto em grupo da disciplina **Análise e Modelagem de Banco de Dados** do cur
 
 O sistema é o mesmo do nosso Projeto de Extensão, o CronosArt. A atividade pedia para mostrar três recursos de banco de dados funcionando juntos no MySQL 8: controle de acesso multiusuário, triggers e transações.
 
+**Em resumo:** cada perfil só faz o que pode, e um pedido com erro não deixa nada gravado pela metade. A minha parte no grupo foi o controle de acesso. Depois da entrega, continuei sozinho com o usuário de backup, o plano de produção e o cliente em Python.
+
 ## Objetivo
 
 O CronosArt é um sistema de gestão de produção para pequenos ateliês de artesanato geek, que fazem chaveiros, pins e bottons personalizados sob encomenda. Ele cruza os pedidos (produto, quantidade e prazo) com o tempo de fabricação de cada produto e monta uma fila de produção pelo prazo, com 30% de margem de segurança no tempo.
